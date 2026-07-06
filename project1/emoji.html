@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="emoji.css">
+<link rel="stylesheet" href="emoji.js">
+<title>3D Emoji Memory Game</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "Poppins", sans-serif;
+  }
+
+  body {
+    background: url('https://t4.ftcdn.net/jpg/14/24/16/41/360_F_1424164179_ZjsIc0sdgMZ4Vu44ED3wqh6sKeEwOwZO.jpg') no-repeat center/cover;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    color: #e1d7d7;
+    padding: 20px;
+  }
+
+  h1 {
+    font-size: 3em;
+    margin-bottom: 20px;
+    text-shadow: 0 0 15px #ffeb3b;
+  }
+
+  .info {
+    display: flex;
+    gap: 30px;
+    margin-bottom: 30px;
+    font-size: 1.2em;
+  }
+
+  .game-board {
+    display: grid;
+    grid-template-columns: repeat(4, 120px);
+    grid-gap: 20px;
+    perspective: 1500px;
+  }
+
+  .card {
+    width: 120px;
+    height: 120px;
+    background:rgb(141, 133, 133);
+    border-radius: 15px;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.6s;
+    box-shadow: 0 10px 25px rgba(116, 49, 49, 0.5);
+    position: relative;
+  }
+
+  .card.flip {
+    transform: rotateY(180deg) rotateX(10deg);
+  }
+
+  .front, .back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3em;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+  }
+
+  .front {
+    background: rgba(7, 7, 7, 0.1);
+  }
+
+  .back {
+    background: #3baaff;
+    color: #000;
+    transform: rotateY(180deg);
+  }
+
+  button {
+    margin-top: 25px;
+    background: #dddee1;
+    color: #000;
+    font-weight: bold;
+    padding: 12px 25px;
+    border: none;
+    border-radius: 15px;
+    cursor: pointer;
+    font-size: 1.1em;
+    transition: 0.3s;
+  }
+
+  button:hover {
+    background: #e0c82c;
+  }
+
+  canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+</style>
+</head>
+<body>
+
+<h1>3D Emoji Memory Game</h1>
+
+<div class="info">
+  <div>⏱ Time: <span id="timer">0</span>s</div>
+  <div>⭐ Score: <span id="score">0</span></div>
+</div>
+
+<div class="game-board" id="gameBoard"></div>
+
+<button onclick="restartGame()">🔄 Restart</button>
+<canvas id="confetti"></canvas>
+
+<script>
+  const emojis = ["😀", "🐶", "🍕", "🌈", "🎈", "⚽", "🚗", "🎵"];
+  let gameEmojis = [...emojis, ...emojis];
+  let firstCard = null;
+  let secondCard = null;
+  let lockBoard = false;
+  let score = 0;
+  let timer = 0;
+  let timerInterval;
+
+  const gameBoard = document.getElementById("gameBoard");
+  const scoreDisplay = document.getElementById("score");
+  const timerDisplay = document.getElementById("timer");
+
+  function shuffle(array) {
+    array.sort(() => Math.random() - 0.5);
+  }
+
+  function startTimer() {
+    clearInterval(timerInterval);
+    timer = 0;
+    timerDisplay.textContent = timer;
+    timerInterval = setInterval(() => {
+      timer++;
+      timerDisplay.textContent = timer;
+    }, 1000);
+  }
+
+  function createBoard() {
+    gameBoard.innerHTML = "";
+    shuffle(gameEmojis);
+    gameEmojis.forEach((emoji) => {
+      const card = document.createElement("div");
+      card.classList.add("card");
+      card.innerHTML = `
+        <div class="front"></div>
+        <div class="back">${emoji}</div>
+      `;
+      card.addEventListener("click", flipCard);
+      gameBoard.appendChild(card);
+    });
+    startTimer();
+  }
+
+  function flipCard() {
+    if (lockBoard || this === firstCard) return;
+    this.classList.add("flip");
+
+    if (!firstCard) {
+      firstCard = this;
+      return;
+    }
+
+    secondCard = this;
+    checkMatch();
+  }
+
+  function checkMatch() {
+    const isMatch =
+      firstCard.querySelector(".back").textContent ===
+      secondCard.querySelector(".back").textContent;
+
+    if (isMatch) {
+      disableCards();
+      score++;
+      scoreDisplay.textContent = score;
+      if (score === emojis.length) winGame();
+    } else {
+      unflipCards();
+    }
+  }
+
+  function disableCards() {
+    firstCard.removeEventListener("click", flipCard);
+    secondCard.removeEventListener("click", flipCard);
+    resetBoard();
+  }
+
+  function unflipCards() {
+    lockBoard = true;
+    setTimeout(() => {
+      firstCard.classList.remove("flip");
+      secondCard.classList.remove("flip");
+      resetBoard();
+    }, 1000);
+  }
+
+  function resetBoard() {
+    [firstCard, secondCard, lockBoard] = [null, null, false];
+  }
+
+  function winGame() {
+    clearInterval(timerInterval);
+    launchConfetti();
+    setTimeout(() => alert(`🎉 You won in ${timer}s! 🎉`), 500);
+  }
+
+  function restartGame() {
+    clearInterval(timerInterval);
+    score = 0;
+    scoreDisplay.textContent = score;
+    resetBoard();
+    createBoard();
+  }
+
+  createBoard();
+
+  // 🎊 CONFETTI EFFECT 🎊
+  const canvas = document.getElementById("confetti");
+  const ctx = canvas.getContext("2d");
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  let confetti = [];
+
+  function launchConfetti() {
+    confetti = Array.from({ length: 150 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * -canvas.height,
+      r: Math.random() * 6 + 4,
+      d: Math.random() * 0.5 + 1,
+      color: `hsl(${Math.random() * 360}, 100%, 60%)`,
+    }));
+    animateConfetti();
+  }
+
+  function animateConfetti() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    confetti.forEach((c) => {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fillStyle = c.color;
+      ctx.fill();
+      c.y += c.d * 3;
+      if (c.y > canvas.height) c.y = -10;
+    });
+    if (confetti.length > 0) requestAnimationFrame(animateConfetti);
+  }
+
+  window.addEventListener("resize", () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  });
+</script>
+
+</body>
+</html>
